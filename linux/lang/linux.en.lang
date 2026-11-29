@@ -75,3 +75,20 @@ LNX_SITELIST_SAVE_FAIL=Could not write the list file:
 REPORT_TESTING=nfqws is running - testing Discord, Roblox and Steam with curl...
 REPORT_NOT_TESTED=Discord/Roblox/Steam were NOT tested because nfqws is not running or curl is missing. Fill those lines in yourself.
 LNX_REPORT_CLIP_HINT=Tip: install xclip (sudo apt install xclip) to copy the block automatically next time.
+
+# ---------- Step 5: start at boot / watchdog ----------
+SVC_MENU_ASTART_ON=[5] Enable start at boot - nfqws starts automatically
+SVC_MENU_ASTART_OFF=[6] Disable start at boot
+ASTART_STATUS_LABEL=Start at boot:
+ASTART_ENABLED=Enabled. nfqws will start automatically when the computer boots, before you log in.
+ASTART_NOTE=The service stays installed. Use Stop to turn it off for the current session. Results are logged in logs/app.log.
+ASTART_DISABLED=Disabled. nfqws will not start at boot anymore. It keeps running now - use Stop, or start it later from the menu.
+ASTART_ALREADY_OFF=Start at boot was already disabled.
+SVC_MENU_WDOG_ON=[7] Enable watchdog - restart nfqws if it crashes
+SVC_MENU_WDOG_OFF=[8] Disable watchdog
+WDOG_ENABLED=Enabled. If nfqws crashes, it is restarted after 3 seconds.
+WDOG_NOTE=If you press Stop, nfqws is not restarted until you press Start again. It gives up after 3 failed restarts within a minute. Killing nfqws by hand counts as a crash and is restarted too.
+WDOG_DISABLED=Disabled. nfqws will not be restarted if it crashes.
+WDOG_ALREADY_OFF=The watchdog was already disabled.
+LNX_SVC_NEED_INSTALL=Install the service first (option [1]).
+LNX_SVC_ACTION_FAILED=The change could not be applied. Details: systemctl status zapret-turkey

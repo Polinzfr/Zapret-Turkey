@@ -76,3 +76,20 @@ LNX_SITELIST_SAVE_FAIL=Liste dosyasina yazilamadi:
 REPORT_TESTING=nfqws calisiyor - Discord, Roblox ve Steam curl ile test ediliyor...
 REPORT_NOT_TESTED=nfqws calismadigi veya curl olmadigi icin Discord/Roblox/Steam TEST EDILMEDI. Bu satirlari kendiniz doldurun.
 LNX_REPORT_CLIP_HINT=Ipucu: bloku bir sonraki sefer otomatik kopyalamak icin xclip kurun (sudo apt install xclip).
+
+# ---------- Adim 5: acilista baslat / watchdog ----------
+SVC_MENU_ASTART_ON=[5] Acilista otomatik baslatmayi ac - nfqws kendiliginden baslar
+SVC_MENU_ASTART_OFF=[6] Acilista otomatik baslatmayi kapat
+ASTART_STATUS_LABEL=Acilista baslat:
+ASTART_ENABLED=Acildi. nfqws, bilgisayar acilirken (oturum acmadan once) kendiliginden baslayacak.
+ASTART_NOTE=Servis kurulu kalir. Bu oturumda kapatmak icin Durdur'u kullan. Sonuclar logs/app.log dosyasina yazilir.
+ASTART_DISABLED=Kapatildi. nfqws artik acilista baslamayacak. Su an calismaya devam eder - Durdur'u kullan ya da sonra menuden baslat.
+ASTART_ALREADY_OFF=Acilista baslatma zaten kapaliydi.
+SVC_MENU_WDOG_ON=[7] Watchdog'u ac - nfqws coker ise yeniden baslat
+SVC_MENU_WDOG_OFF=[8] Watchdog'u kapat
+WDOG_ENABLED=Acildi. nfqws coker ise 3 saniye sonra yeniden baslatilir.
+WDOG_NOTE=Durdur'a basarsan Baslat'a tekrar basana kadar yeniden baslatilmaz. Bir dakika icinde ust uste 3 basarisiz denemeden sonra vazgecer. nfqws'i elle sonlandirmak da cokme sayilir ve yeniden baslatilir.
+WDOG_DISABLED=Kapatildi. nfqws coker ise yeniden baslatilmayacak.
+WDOG_ALREADY_OFF=Watchdog zaten kapaliydi.
+LNX_SVC_NEED_INSTALL=Once servisi kur (secenek [1]).
+LNX_SVC_ACTION_FAILED=Degisiklik uygulanamadi. Ayrintilar: systemctl status zapret-turkey

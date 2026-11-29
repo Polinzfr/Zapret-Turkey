@@ -30,6 +30,7 @@ NFT_TABLE="zapret_turkey"
 QNUM=200
 SERVICE_NAME="zapret-turkey"
 SERVICE_FILE="/etc/systemd/system/${SERVICE_NAME}.service"
+SERVICE_DROPIN_DIR="/etc/systemd/system/${SERVICE_NAME}.service.d"
 TEST_HOSTS="discord.com roblox.com steampowered.com"
 GENERAL_HOST="www.cloudflare.com"
 
@@ -1060,6 +1061,8 @@ svc_install() {
 Description=Zapret Turkey (nfqws)
 After=network-online.target
 Wants=network-online.target
+StartLimitIntervalSec=60
+StartLimitBurst=3
 
 [Service]
 Type=simple
@@ -1100,6 +1103,7 @@ svc_uninstall() {
     fi
     systemctl disable --now "$SERVICE_NAME" 2>/dev/null
     rm -f "$SERVICE_FILE"
+    rm -rf "$SERVICE_DROPIN_DIR"
     systemctl daemon-reload
     stop_engine_core
     say "${C_GREEN}$(t SVC_UNINSTALLED_OK)${C_RESET} $SERVICE_NAME"
@@ -1119,18 +1123,98 @@ svc_control() { # $1 = start|stop
     fi
 }
 
+# Servis acilista otomatik baslasin mi (systemctl enable/disable)
+svc_autostart_on() { systemctl is-enabled --quiet "$SERVICE_NAME" 2>/dev/null; }
+
+svc_autostart() { # $1 = on|off
+    if ! svc_installed; then
+        say "$(t LNX_SVC_NEED_INSTALL)"
+        return 0
+    fi
+    if [ "$1" = "on" ]; then
+        if systemctl enable "$SERVICE_NAME" >/dev/null 2>&1; then
+            say "${C_GREEN}$(t ASTART_ENABLED)${C_RESET}"
+            say "${C_GRAY}$(t ASTART_NOTE)${C_RESET}"
+            app_log "AUTOSTART ENABLED"
+        else
+            say "${C_RED}$(t LNX_SVC_ACTION_FAILED)${C_RESET}"
+        fi
+    else
+        if ! svc_autostart_on; then
+            say "$(t ASTART_ALREADY_OFF)"
+        elif systemctl disable "$SERVICE_NAME" >/dev/null 2>&1; then
+            say "${C_GREEN}$(t ASTART_DISABLED)${C_RESET}"
+            app_log "AUTOSTART DISABLED"
+        else
+            say "${C_RED}$(t LNX_SVC_ACTION_FAILED)${C_RESET}"
+        fi
+    fi
+}
+
+# Watchdog = systemd'nin nfqws coktugunde yeniden baslatmasi (Restart=on-failure)
+svc_watchdog_on() {
+    local r
+    r="$(systemctl show -p Restart "$SERVICE_NAME" 2>/dev/null | cut -d= -f2)"
+    [ -n "$r" ] && [ "$r" != "no" ]
+}
+
+svc_watchdog() { # $1 = on|off
+    if ! svc_installed; then
+        say "$(t LNX_SVC_NEED_INSTALL)"
+        return 0
+    fi
+    if [ "$1" = "on" ]; then
+        rm -f "$SERVICE_DROPIN_DIR/zt-watchdog.conf"
+        rmdir "$SERVICE_DROPIN_DIR" 2>/dev/null
+        systemctl daemon-reload
+        if svc_watchdog_on; then
+            say "${C_GREEN}$(t WDOG_ENABLED)${C_RESET}"
+            say "${C_GRAY}$(t WDOG_NOTE)${C_RESET}"
+            app_log "WATCHDOG ENABLED"
+        else
+            say "${C_RED}$(t LNX_SVC_ACTION_FAILED)${C_RESET}"
+        fi
+    else
+        if ! svc_watchdog_on; then
+            say "$(t WDOG_ALREADY_OFF)"
+            return 0
+        fi
+        mkdir -p "$SERVICE_DROPIN_DIR"
+        printf '[Service]\nRestart=no\n' > "$SERVICE_DROPIN_DIR/zt-watchdog.conf"
+        systemctl daemon-reload
+        if svc_watchdog_on; then
+            say "${C_RED}$(t LNX_SVC_ACTION_FAILED)${C_RESET}"
+        else
+            say "${C_GREEN}$(t WDOG_DISABLED)${C_RESET}"
+            app_log "WATCHDOG DISABLED"
+        fi
+    fi
+}
+
 service_menu() {
-    local ch st
+    local ch st ast wd
     while true; do
         clear_screen
-        if svc_installed; then st="$(t SVC_INSTALLED)"; else st="$(t SVC_NOT_INSTALLED)"; fi
+        if svc_installed; then
+            st="$(t SVC_INSTALLED)"
+            if svc_autostart_on; then ast="${C_GREEN}$(t ASTART_ON)${C_RESET}"; else ast="${C_YELLOW}$(t ASTART_OFF)${C_RESET}"; fi
+            if svc_watchdog_on; then wd="${C_GREEN}$(t ASTART_ON)${C_RESET}"; else wd="${C_YELLOW}$(t ASTART_OFF)${C_RESET}"; fi
+        else
+            st="$(t SVC_NOT_INSTALLED)"; ast="-"; wd="-"
+        fi
         say "${C_CYAN}$(t SVC_MENU_TITLE)${C_RESET}"
         say "$(t SVC_MENU_STATUS_LABEL) $st"
+        say "$(t ASTART_STATUS_LABEL) $ast"
+        say "$(t WDOG_STATUS_LABEL) $wd"
         say ""
         say "  $(t SVC_MENU_INSTALL)"
         say "  $(t SVC_MENU_UNINSTALL)"
         say "  $(t SVC_MENU_START)"
         say "  $(t SVC_MENU_STOP)"
+        say "  $(t SVC_MENU_ASTART_ON)"
+        say "  $(t SVC_MENU_ASTART_OFF)"
+        say "  $(t SVC_MENU_WDOG_ON)"
+        say "  $(t SVC_MENU_WDOG_OFF)"
         say "  $(t SVC_MENU_BACK)"
         say ""
         prompt_choice ch
@@ -1139,6 +1223,10 @@ service_menu() {
             2) svc_uninstall; pause_ ;;
             3) svc_control start; pause_ ;;
             4) svc_control stop; pause_ ;;
+            5) svc_autostart on; pause_ ;;
+            6) svc_autostart off; pause_ ;;
+            7) svc_watchdog on; pause_ ;;
+            8) svc_watchdog off; pause_ ;;
             0) return 0 ;;
         esac
     done
