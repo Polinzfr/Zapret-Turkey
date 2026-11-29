@@ -70,3 +70,8 @@ SITELIST_RESTART_PROMPT=nfqws is currently running. Restart it now so the change
 DEBUG_WINWS_STATUS_LABEL=nfqws status     :
 LNX_SITE_INVALID=That is not a valid site name (use only letters, digits, dots and hyphens):
 LNX_SITELIST_SAVE_FAIL=Could not write the list file:
+
+# ---------- Step 4: Profile export/import, Issue report ----------
+REPORT_TESTING=nfqws is running - testing Discord, Roblox and Steam with curl...
+REPORT_NOT_TESTED=Discord/Roblox/Steam were NOT tested because nfqws is not running or curl is missing. Fill those lines in yourself.
+LNX_REPORT_CLIP_HINT=Tip: install xclip (sudo apt install xclip) to copy the block automatically next time.

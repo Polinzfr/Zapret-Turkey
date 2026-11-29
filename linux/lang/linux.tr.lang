@@ -71,3 +71,8 @@ SITELIST_RESTART_PROMPT=nfqws su an calisiyor. Degisikligin gecerli olmasi icin 
 DEBUG_WINWS_STATUS_LABEL=nfqws durumu     :
 LNX_SITE_INVALID=Gecerli bir site adi degil (yalnizca harf, rakam, nokta ve tire kullanin):
 LNX_SITELIST_SAVE_FAIL=Liste dosyasina yazilamadi:
+
+# ---------- Adim 4: Profil disa/ice aktar, Issue raporu ----------
+REPORT_TESTING=nfqws calisiyor - Discord, Roblox ve Steam curl ile test ediliyor...
+REPORT_NOT_TESTED=nfqws calismadigi veya curl olmadigi icin Discord/Roblox/Steam TEST EDILMEDI. Bu satirlari kendiniz doldurun.
+LNX_REPORT_CLIP_HINT=Ipucu: bloku bir sonraki sefer otomatik kopyalamak icin xclip kurun (sudo apt install xclip).

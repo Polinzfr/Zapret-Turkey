@@ -549,12 +549,261 @@ change_profile() {
     id="${PROFILE_IDS[$((ch - 1))]}"
     set_setting CURRENT_PROFILE "$id"
     say "${C_GREEN}$(t CHANGE_PROFILE_DONE) $id${C_RESET}"
-    if is_running; then
-        if ask_yn "$(t CHANGE_PROFILE_RESTART_PROMPT)"; then
-            start_engine
-            return 0
+    restart_if_running CHANGE_PROFILE_RESTART_PROMPT
+    pause_
+}
+
+# ------------------------------------------------------------
+# Profil: disa aktar / ice aktar / Issue raporu (Adim 4)
+# ------------------------------------------------------------
+real_user() { printf '%s' "${SUDO_USER:-root}"; }
+real_home() { getent passwd "$(real_user)" 2>/dev/null | cut -d: -f6; }
+
+# Komutu gercek kullanici olarak (ekran erisimiyle) calistirir
+run_as_user() {
+    local u h
+    u="$(real_user)"; h="$(real_home)"
+    if [ "$(id -u)" -eq 0 ] && [ "$u" != "root" ]; then
+        sudo -u "$u" env DISPLAY="${DISPLAY:-:0}" XAUTHORITY="${XAUTHORITY:-$h/.Xauthority}" "$@"
+    else
+        "$@"
+    fi
+}
+
+# Surukle-birak ile gelen tirnakli yolu, bosluklari ve ~ isaretini temizler
+clean_path() {
+    local p="$1" h
+    p="${p#"${p%%[![:space:]]*}"}"
+    p="${p%"${p##*[![:space:]]}"}"
+    case "$p" in
+        \'*\') p="${p#\'}"; p="${p%\'}" ;;
+        \"*\") p="${p#\"}"; p="${p%\"}" ;;
+    esac
+    p="${p#file://}"
+    h="$(real_home)"
+    case "$p" in
+        "~") p="$h" ;;
+        "~/"*) p="$h/${p#\~/}" ;;
+    esac
+    printf '%s' "$p"
+}
+
+# $1=save|open  $2=baslik  $3=varsayilan dosya adi
+# Sonuc: FD_PATH (secilen yol, iptalde bos), FD_FAILED=1 (pencere acilamadi)
+file_dialog() {
+    local mode="$1" title="$2" name="${3:-}" home out err rc tmp
+    FD_PATH=""; FD_FAILED=0
+    home="$(real_home)"; [ -n "$home" ] || home="$HOME"
+    tmp="$(mktemp)"
+    if command -v zenity >/dev/null 2>&1; then
+        if [ "$mode" = "save" ]; then
+            out="$(run_as_user zenity --file-selection --save --confirm-overwrite \
+                --title="$title" --filename="$home/$name" 2>"$tmp")"; rc=$?
+        else
+            out="$(run_as_user zenity --file-selection \
+                --title="$title" --filename="$home/" 2>"$tmp")"; rc=$?
+        fi
+    elif command -v kdialog >/dev/null 2>&1; then
+        if [ "$mode" = "save" ]; then
+            out="$(run_as_user kdialog --title "$title" --getsavefilename "$home/$name" 2>"$tmp")"; rc=$?
+        else
+            out="$(run_as_user kdialog --title "$title" --getopenfilename "$home" 2>"$tmp")"; rc=$?
+        fi
+    else
+        rm -f "$tmp"; FD_FAILED=1; return 0
+    fi
+    err="$(cat "$tmp" 2>/dev/null)"; rm -f "$tmp"
+    if [ "$rc" -ne 0 ] && printf '%s' "$err" | grep -qiE 'display|cannot open|no protocol|could not connect'; then
+        FD_FAILED=1; return 0
+    fi
+    [ "$rc" -eq 0 ] && FD_PATH="$out"
+    return 0
+}
+
+profile_export() {
+    local target
+    clear_screen
+    load_settings
+    say "${C_CYAN}$(t PEXPORT_TITLE)${C_RESET}"
+    say ""
+    say "$(t PEXPORT_INFO)"
+    say "$(t PEXPORT_PROFILE_LABEL) $CURRENT_PROFILE"
+    say ""
+    file_dialog save "$(t PEXPORT_DIALOG_TITLE)" "zapret-turkey-profile.conf"
+    target="$FD_PATH"
+    if [ "$FD_FAILED" = "1" ]; then
+        say "$(t PEXPORT_DIALOG_FAILED)"
+        read -r -p "$(t PEXPORT_PATH_PROMPT) " target || target=""
+        target="$(clean_path "$target")"
+        if [ -n "$target" ] && [ -e "$target" ]; then
+            ask_yn "$(t PEXPORT_OVERWRITE_PROMPT)" || target=""
         fi
     fi
+    if [ -z "$target" ]; then
+        say "$(t PEXPORT_CANCELLED)"; pause_; return 0
+    fi
+    if ! { printf '# Zapret Turkey profile file\n'; printf 'CURRENT_PROFILE=%s\n' "$CURRENT_PROFILE"; } > "$target" 2>/dev/null \
+       || ! grep -q '^CURRENT_PROFILE=' "$target" 2>/dev/null; then
+        say "${C_RED}$(t PEXPORT_FAILED)${C_RESET}"; pause_; return 0
+    fi
+    fix_owner "$target"
+    app_log "PROFILE EXPORT $CURRENT_PROFILE -> $target"
+    say "${C_GREEN}$(t PEXPORT_DONE)${C_RESET} $target"
+    pause_
+}
+
+profile_import() {
+    local path prof
+    clear_screen
+    load_settings
+    say "${C_CYAN}$(t IMPORT_TITLE)${C_RESET}"
+    say ""
+    say "$(t IMPORT_INFO)"
+    say ""
+    file_dialog open "$(t IMPORT_DIALOG_TITLE)"
+    path="$FD_PATH"
+    if [ "$FD_FAILED" = "1" ]; then
+        say "$(t IMPORT_DIALOG_FAILED)"
+        read -r -p "$(t IMPORT_PROMPT) " path || path=""
+        path="$(clean_path "$path")"
+    fi
+    if [ -z "$path" ]; then
+        say "$(t IMPORT_CANCELLED)"; pause_; return 0
+    fi
+    if [ ! -f "$path" ]; then
+        say "${C_RED}$(t IMPORT_NOT_FOUND)${C_RESET} $path"; pause_; return 0
+    fi
+    prof="$(grep -m1 '^CURRENT_PROFILE=' "$path" 2>/dev/null | cut -d= -f2- | tr -d '\r' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')"
+    if [ -z "$prof" ]; then
+        say "${C_RED}$(t IMPORT_NO_PROFILE)${C_RESET}"; pause_; return 0
+    fi
+    if ! [[ "$prof" =~ ^[A-Za-z0-9_-]+$ ]]; then
+        say "${C_RED}$(t IMPORT_BAD_PROFILE)${C_RESET} $prof"; pause_; return 0
+    fi
+    if [ ! -f "$PROFILE_DIR/$prof.conf" ]; then
+        say "${C_RED}$(t IMPORT_PROFILE_MISSING)${C_RESET} $prof"; pause_; return 0
+    fi
+    say "$(t IMPORT_CURRENT_LABEL) $CURRENT_PROFILE"
+    say "$(t IMPORT_NEW_LABEL) $prof"
+    say ""
+    if [ "$prof" = "$CURRENT_PROFILE" ]; then
+        say "$(t IMPORT_ALREADY)"; pause_; return 0
+    fi
+    if ! ask_yn "$(t IMPORT_CONFIRM)"; then
+        say "$(t IMPORT_ABORTED)"; pause_; return 0
+    fi
+    set_setting CURRENT_PROFILE "$prof"
+    app_log "PROFILE IMPORT $prof from $path"
+    say "${C_GREEN}$(t CHANGE_PROFILE_DONE) $prof${C_RESET}"
+    restart_if_running CHANGE_PROFILE_RESTART_PROMPT
+    pause_
+}
+
+# tek site icin curl testi: $1=alan adi -> "calisiyor" / "calismiyor"
+report_curl() {
+    if curl -s -o /dev/null -m 6 "https://$1" >/dev/null 2>&1; then
+        printf 'calisiyor'
+    else
+        printf 'calismiyor'
+    fi
+}
+
+# Varsayilan arayuzde genel (global) IPv4/IPv6 var mi: "var" / "yok"
+report_ip() { # $1=4|6
+    local dev a
+    dev="$(default_dev)"
+    [ -n "$dev" ] || { printf 'yok'; return 0; }
+    if [ "$1" = "4" ]; then
+        a="$(ip -4 -o addr show dev "$dev" scope global 2>/dev/null | awk '{print $4}' | grep -v '^169\.254\.' | head -n 1)"
+    else
+        a="$(ip -6 -o addr show dev "$dev" scope global 2>/dev/null | awk '{print $4}' | grep -E '^[23]' | grep -vE '^(2001:0?:|2002:)' | head -n 1)"
+    fi
+    if [ -n "$a" ]; then printf 'var'; else printf 'yok'; fi
+}
+
+issue_report() {
+    local prof v4 v6 d r s tested=0 notes block tgt clip_ok=0
+    clear_screen
+    load_settings
+    say "${C_CYAN}$(t REPORT_TITLE)${C_RESET}"
+    say ""
+    say "$(t REPORT_COLLECTING)"
+
+    prof="$CURRENT_PROFILE"
+    case "$prof" in
+        stable) prof="Stable" ;;
+        compatibility) prof="Compatibility" ;;
+        strong) prof="Strong" ;;
+    esac
+    v4="$(report_ip 4)"; v6="$(report_ip 6)"
+    d="(calisiyor/calismiyor)"; r="$d"; s="$d"
+    if command -v curl >/dev/null 2>&1 && is_running; then
+        tested=1
+        say "$(t REPORT_TESTING)"
+        d="$(report_curl discord.com)"
+        r="$(report_curl www.roblox.com)"
+        s="$(report_curl store.steampowered.com)"
+    fi
+    notes="DNS etiketi: $DNS_MODE - Linux (nfqws)"
+    [ "$tested" = "1" ] && notes="$notes - Discord/Roblox/Steam curl testiyle otomatik dolduruldu"
+
+    block="$(printf '%s\n' \
+        "ISS                : " \
+        "Baglanti turu      : (FTTH / VDSL / ADSL / GPON / diger)" \
+        "IPv4               : $v4" \
+        "IPv6               : $v6" \
+        "CGNAT              : (var/yok/bilinmiyor)" \
+        "Calisan profil     : $prof" \
+        "Discord            : $d" \
+        "Roblox             : $r" \
+        "Steam              : $s" \
+        "Notlar             : $notes")"
+
+    say ""
+    [ "$tested" = "0" ] && say "${C_YELLOW}$(t REPORT_NOT_TESTED)${C_RESET}"
+    say "$(t REPORT_COPY_HINT)"
+    say "------------------------------------------------------------"
+    say "$block"
+    say "------------------------------------------------------------"
+
+    if command -v xclip >/dev/null 2>&1; then
+        printf '%s\n' "$block" | run_as_user xclip -selection clipboard >/dev/null 2>&1 && clip_ok=1
+    elif command -v wl-copy >/dev/null 2>&1; then
+        printf '%s\n' "$block" | run_as_user wl-copy >/dev/null 2>&1 && clip_ok=1
+    elif command -v xsel >/dev/null 2>&1; then
+        printf '%s\n' "$block" | run_as_user xsel --clipboard --input >/dev/null 2>&1 && clip_ok=1
+    fi
+    if [ "$clip_ok" = "1" ]; then
+        say "$(t REPORT_COPIED)"
+    else
+        say "${C_YELLOW}$(t REPORT_COPY_FAILED)${C_RESET}"
+        say "${C_GRAY}$(t LNX_REPORT_CLIP_HINT)${C_RESET}"
+    fi
+
+    say ""
+    if ask_yn "$(t REPORT_SAVE_PROMPT)"; then
+        file_dialog save "$(t REPORT_DIALOG_TITLE)" "zapret-turkey-report.txt"
+        tgt="$FD_PATH"
+        if [ "$FD_FAILED" = "1" ]; then
+            say "$(t PEXPORT_DIALOG_FAILED)"
+            read -r -p "$(t PEXPORT_PATH_PROMPT) " tgt || tgt=""
+            tgt="$(clean_path "$tgt")"
+            if [ -n "$tgt" ] && [ -e "$tgt" ]; then
+                ask_yn "$(t PEXPORT_OVERWRITE_PROMPT)" || tgt=""
+            fi
+        fi
+        if [ -n "$tgt" ]; then
+            if printf '%s\n' "$block" > "$tgt" 2>/dev/null; then
+                fix_owner "$tgt"
+                say "$(t REPORT_SAVED) $tgt"
+            else
+                say "${C_RED}$(t PEXPORT_FAILED)${C_RESET}"
+            fi
+        else
+            say "$(t PEXPORT_CANCELLED)"
+        fi
+    fi
+    app_log "ISSUE REPORT generated tested=$tested"
     pause_
 }
 
@@ -575,7 +824,9 @@ profile_menu() {
         prompt_choice ch
         case "$ch" in
             1) change_profile ;;
-            2|3|4) say "$(t LNX_NOT_YET)"; pause_ ;;
+            2) profile_export ;;
+            3) profile_import ;;
+            4) issue_report ;;
             0) return 0 ;;
         esac
     done
@@ -1253,14 +1504,14 @@ norm_host() {
 valid_host() { [[ "$1" =~ ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$ ]]; }
 
 # Liste degisince: servis ya da elle baslatilmis nfqws calisiyorsa yeniden baslatmayi sorar
-sitelist_restart_if_running() {
+restart_if_running() { # $1 = soru metni anahtari
     local svc=0
     if command -v systemctl >/dev/null 2>&1 && systemctl is-active --quiet "$SERVICE_NAME" 2>/dev/null; then
         svc=1
     elif ! is_running; then
         return 0
     fi
-    ask_yn "$(t SITELIST_RESTART_PROMPT)" || return 0
+    ask_yn "$(t "$1")" || return 0
     if [ "$svc" = "1" ]; then
         if systemctl restart "$SERVICE_NAME" 2>/dev/null; then
             sleep 2
@@ -1277,13 +1528,15 @@ sitelist_restart_if_running() {
         engine_start_core "$CURRENT_PROFILE"
         if [ "$CORE_OK" = "1" ]; then
             say "${C_GREEN}$(t SITELIST_RESTART_DONE)${C_RESET}"
-            app_log "RESTART (site list) profile=$CURRENT_PROFILE"
+            app_log "RESTART profile=$CURRENT_PROFILE"
         else
             print_start_failure
-            app_log "RESTART FAILED (site list) reason=$CORE_REASON"
+            app_log "RESTART FAILED reason=$CORE_REASON"
         fi
     fi
 }
+
+sitelist_restart_if_running() { restart_if_running SITELIST_RESTART_PROMPT; }
 
 # $1 = dosya yolu
 edit_list_show() {
