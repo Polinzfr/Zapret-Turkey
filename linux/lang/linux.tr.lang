@@ -93,3 +93,15 @@ WDOG_DISABLED=Kapatildi. nfqws coker ise yeniden baslatilmayacak.
 WDOG_ALREADY_OFF=Watchdog zaten kapaliydi.
 LNX_SVC_NEED_INSTALL=Once servisi kur (secenek [1]).
 LNX_SVC_ACTION_FAILED=Degisiklik uygulanamadi. Ayrintilar: systemctl status zapret-turkey
+
+# ---------- Adim 6: VPN otomatik duraklatma ----------
+SVC_MENU_VPN_ON=[9] VPN otomatik duraklatmayi ac - VPN bagliyken nfqws durur
+VPN_ENABLED=Acildi. VPN baglaninca nfqws durdurulur, VPN kapaninca yeniden baslatilir.
+VPN_NOTE=Algilama VPN ag adaptorlerine (tun, tap, ppp, ProtonVPN, Windscribe, NordLynx, Mullvad, WARP...) ve NetworkManager VPN baglantilarina bakar. wg0 gibi WireGuard tunelleri ve Tailscale yok sayilir. Neyin algilandigini gormek icin Araclar [4]'u kullan. Durdur'a basarsan VPN kapaninca nfqws yeniden baslatilmaz. Sonuclar logs/app.log dosyasina yazilir.
+VPN_DISABLED=Kapatildi. VPN kontrol zamanlayicisi silindi.
+VPN_DISABLED_PAUSED=nfqws bir VPN yuzunden duraklatilmisti. Tekrar calistirmak icin Baslat'a bas.
+VPN_START_PROMPT=nfqws VPN ile cakisabilir. Yine de baslatilsin mi? [Y/N]:
+VPN_START_CANCELLED=Iptal edildi, nfqws baslatilmadi.
+VPNTEST_RUNNING=Ag adaptorleri ve NetworkManager VPN baglantilari kontrol ediliyor...
+VPNTEST_ERROR=Algilama calistirilamadi. ip komutu veya adaptor bilgisi kullanilamiyor.
+VPNTEST_LEGEND=Aktif ag adaptorleri. VPN = VPN sayildi, WG-IGNORED = WireGuard tuneli (wg0), TS-IGNORED = Tailscale, OTHER = VPN degil.

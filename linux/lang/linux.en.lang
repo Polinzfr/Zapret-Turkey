@@ -92,3 +92,15 @@ WDOG_DISABLED=Disabled. nfqws will not be restarted if it crashes.
 WDOG_ALREADY_OFF=The watchdog was already disabled.
 LNX_SVC_NEED_INSTALL=Install the service first (option [1]).
 LNX_SVC_ACTION_FAILED=The change could not be applied. Details: systemctl status zapret-turkey
+
+# ---------- Step 6: VPN auto-pause ----------
+SVC_MENU_VPN_ON=[9] Enable VPN auto-pause - nfqws stops while a VPN is connected
+VPN_ENABLED=Enabled. nfqws is stopped when a VPN connects and started again when it disconnects.
+VPN_NOTE=Detection looks at VPN network adapters (tun, tap, ppp, ProtonVPN, Windscribe, NordLynx, Mullvad, WARP...) and NetworkManager VPN connections. WireGuard tunnels such as wg0 and Tailscale are ignored. Use Tools [4] to see what is detected. If you press Stop, nfqws is not restarted when the VPN disconnects. Results are logged in logs/app.log.
+VPN_DISABLED=Disabled. The VPN check timer was removed.
+VPN_DISABLED_PAUSED=nfqws was paused because of a VPN. Press Start to run it again.
+VPN_START_PROMPT=nfqws may conflict with the VPN. Start it anyway? [Y/N]:
+VPN_START_CANCELLED=Cancelled, nfqws was not started.
+VPNTEST_RUNNING=Checking network adapters and NetworkManager VPN connections...
+VPNTEST_ERROR=Could not run the detection. The ip command or adapter information is unavailable.
+VPNTEST_LEGEND=Active network adapters. VPN = counted as a VPN, WG-IGNORED = WireGuard tunnel (wg0), TS-IGNORED = Tailscale, OTHER = not a VPN.

@@ -31,6 +31,9 @@ QNUM=200
 SERVICE_NAME="zapret-turkey"
 SERVICE_FILE="/etc/systemd/system/${SERVICE_NAME}.service"
 SERVICE_DROPIN_DIR="/etc/systemd/system/${SERVICE_NAME}.service.d"
+VPN_TIMER_NAME="${SERVICE_NAME}-vpn"
+VPN_SVC_FILE="/etc/systemd/system/${VPN_TIMER_NAME}.service"
+VPN_TIMER_FILE="/etc/systemd/system/${VPN_TIMER_NAME}.timer"
 TEST_HOSTS="discord.com roblox.com steampowered.com"
 GENERAL_HOST="www.cloudflare.com"
 
@@ -437,6 +440,16 @@ cmd_run() {
         echo "zapret-turkey: nft not found" >&2
         return 1
     fi
+    if vpn_pause_enabled; then
+        vpn_detect
+        if [ "$VPN_ERR" = "0" ] && [ "$VPN_ACTIVE" = "1" ]; then
+            mkdir -p "$RUN_DIR"; chmod 755 "$RUN_DIR"
+            echo 1 > "$RUN_DIR/vpn.state"
+            echo 1 > "$RUN_DIR/vpn.paused"
+            app_log "SERVICE RUN SKIPPED reason=VPN_ACTIVE which=$VPN_WHICH"
+            return 0
+        fi
+    fi
     # menuden elle baslatilmis bir nfqws varsa temizle
     stop_engine_core
     prep_hostlists
@@ -488,6 +501,10 @@ start_engine() {
         if ask_yn "$(t LNX_BUILD_PROMPT)"; then
             build_engine || { pause_; return 1; }
         fi
+    fi
+    if [ -t 0 ] && ! vpn_start_guard; then
+        pause_
+        return 1
     fi
     engine_start_core "$CURRENT_PROFILE"
     if [ "$CORE_OK" = "1" ]; then
@@ -1123,6 +1140,244 @@ svc_control() { # $1 = start|stop
     fi
 }
 
+# ------------------------------------------------------------
+# VPN otomatik duraklatma (Adim 6)
+# ------------------------------------------------------------
+# Sonuc: VPN_ACTIVE (0/1), VPN_WHICH (adaptor adlari), VPN_ERR=1 ise tespit
+# YAPILAMADI (hicbir sey varsayma), VPN_LINES (TUR|SONUC|AD|ACIKLAMA).
+# SONUC: VPN / WG-IGNORED (wg0 gibi WireGuard tunelleri) / TS-IGNORED (Tailscale) / OTHER
+vpn_classify() { # $1=adaptor adi  $2=tur
+    local n="$1" kind="$2"
+    case "$n" in
+        tailscale*) printf 'TS-IGNORED'; return 0 ;;
+        docker*|br-*|virbr*|veth*|vmnet*|vboxnet*|vnet*|lxdbr*|lxcbr*|podman*|cni*|flannel*|cali*|zt*) printf 'OTHER'; return 0 ;;
+        *proton*|*nordlynx*|*nordvpn*|*mullvad*|*windscribe*|utun*|*warp*|*surfshark*|*express*|*cyberghost*|wgpia*|*tunnelbear*|*openvpn*|*vpn*|*ipsec*) printf 'VPN'; return 0 ;;
+    esac
+    if [ "$kind" = "wireguard" ]; then printf 'WG-IGNORED'; return 0; fi
+    case "$n" in
+        wg|wg[0-9]*) printf 'WG-IGNORED'; return 0 ;;
+        tun*|tap*|ppp*) printf 'VPN'; return 0 ;;
+    esac
+    case "$kind" in
+        tun|tap|ppp) printf 'VPN' ;;
+        *) printf 'OTHER' ;;
+    esac
+}
+
+vpn_detect() {
+    local out line n kind res ctype cname
+    VPN_ACTIVE=0; VPN_WHICH=""; VPN_ERR=0; VPN_LINES=()
+    if ! command -v ip >/dev/null 2>&1; then VPN_ERR=1; return 0; fi
+    out="$(ip -o link show up 2>/dev/null)" || { VPN_ERR=1; return 0; }
+    [ -n "$out" ] || { VPN_ERR=1; return 0; }
+    while IFS= read -r line; do
+        n="$(printf '%s' "$line" | awk '{print $2}')"
+        n="${n%%:*}"; n="${n%%@*}"
+        [ -n "$n" ] || continue
+        [ "$n" = "lo" ] && continue
+        kind="$(ip -d -o link show dev "$n" 2>/dev/null | grep -owE 'tun|tap|wireguard|bridge|veth|dummy|vlan|macvlan|ppp|vxlan|ipip|gre' | head -n 1)"
+        kind="${kind:--}"
+        res="$(vpn_classify "$n" "$kind")"
+        VPN_LINES+=("ADAPTER|$res|$n|$kind")
+        if [ "$res" = "VPN" ]; then
+            VPN_ACTIVE=1
+            if [ -n "$VPN_WHICH" ]; then VPN_WHICH="$VPN_WHICH, $n"; else VPN_WHICH="$n"; fi
+        fi
+    done <<< "$out"
+    if command -v nmcli >/dev/null 2>&1; then
+        while IFS=: read -r ctype cname; do
+            if [ "$ctype" = "vpn" ]; then
+                VPN_LINES+=("NM|VPN|$cname|NetworkManager VPN connection")
+                VPN_ACTIVE=1
+                if [ -n "$VPN_WHICH" ]; then VPN_WHICH="$VPN_WHICH, $cname"; else VPN_WHICH="$cname"; fi
+            fi
+        done < <(nmcli -t -f TYPE,NAME connection show --active 2>/dev/null)
+    fi
+    return 0
+}
+
+vpn_pause_enabled() { systemctl is-enabled --quiet "$VPN_TIMER_NAME.timer" 2>/dev/null; }
+
+# Zamanlayici her 15 sn'de bunu calistirir (root). Karar mantigi Windows ile ayni:
+# tek ornek kilidi, hizli durdurma, yavas (~15 sn, 4 temiz kontrol) geri acma,
+# tespit basarisizsa hicbir sey yapma, sadece KENDI durdurdugunu geri ac.
+cmd_vpncheck() {
+    local state="$RUN_DIR/vpn.state" paused="$RUN_DIR/vpn.paused" lock="$RUN_DIR/vpn.lock"
+    local prev=0 clean ok=0 svc=0
+    ensure_dirs
+    mkdir -p "$RUN_DIR"; chmod 755 "$RUN_DIR"
+    vpn_pause_enabled || return 0
+    if ! mkdir "$lock" 2>/dev/null; then
+        if [ -n "$(find "$lock" -maxdepth 0 -mmin +5 2>/dev/null)" ]; then
+            rm -rf "$lock"
+            mkdir "$lock" 2>/dev/null || return 0
+            app_log "VPN CHECK stale lock cleared"
+        else
+            return 0
+        fi
+    fi
+    trap "rm -rf '$lock'" EXIT
+    vpn_detect
+    [ "$VPN_ERR" = "1" ] && return 0
+    [ -f "$state" ] && prev="$(cat "$state" 2>/dev/null)"
+    if command -v systemctl >/dev/null 2>&1 && svc_installed; then svc=1; fi
+
+    if [ "$VPN_ACTIVE" = "1" ]; then
+        [ "$prev" = "1" ] && return 0
+        echo 1 > "$state"
+        if [ "$svc" = "1" ] && systemctl is-active --quiet "$SERVICE_NAME" 2>/dev/null; then
+            systemctl stop "$SERVICE_NAME" 2>/dev/null
+            echo 1 > "$paused"
+            app_log "VPN CONNECTED which=$VPN_WHICH - service stopped"
+        elif is_running; then
+            stop_engine_core
+            echo 1 > "$paused"
+            app_log "VPN CONNECTED which=$VPN_WHICH - nfqws paused"
+        else
+            app_log "VPN CONNECTED which=$VPN_WHICH - nfqws was not running, nothing to pause"
+        fi
+        return 0
+    fi
+
+    [ "$prev" = "1" ] || return 0
+    app_log "VPN GONE - confirming for about 15 s before resuming"
+    clean=1
+    while [ "$clean" -lt 4 ]; do
+        sleep 5
+        vpn_detect
+        [ "$VPN_ERR" = "1" ] && return 0
+        if [ "$VPN_ACTIVE" = "1" ]; then
+            app_log "VPN BACK while confirming which=$VPN_WHICH - staying paused"
+            return 0
+        fi
+        clean=$((clean + 1))
+    done
+    echo 0 > "$state"
+    if [ ! -f "$paused" ]; then
+        app_log "VPN DISCONNECTED - nothing to resume"
+        return 0
+    fi
+    if is_running; then
+        rm -f "$paused"
+        app_log "VPN DISCONNECTED - nfqws already running"
+        return 0
+    fi
+    if [ "$svc" = "1" ]; then
+        systemctl start "$SERVICE_NAME" 2>/dev/null
+        sleep 2
+        is_running && ok=1
+        rm -f "$paused"
+        if [ "$ok" = "1" ]; then app_log "VPN DISCONNECTED - service resumed"
+        else app_log "VPN DISCONNECTED - service resume FAILED"; return 1; fi
+    else
+        load_settings
+        engine_start_core "$CURRENT_PROFILE"
+        rm -f "$paused"
+        if [ "$CORE_OK" = "1" ]; then
+            app_log "VPN DISCONNECTED - nfqws resumed profile=$CURRENT_PROFILE"
+        else
+            app_log "VPN DISCONNECTED - resume FAILED profile=$CURRENT_PROFILE reason=$CORE_REASON"
+            return 1
+        fi
+    fi
+    return 0
+}
+
+svc_vpn() { # $1 = on|off
+    command -v systemctl >/dev/null 2>&1 || { say "$(t LNX_NO_SYSTEMD)"; return 1; }
+    if [ "$1" = "on" ]; then
+        cat > "$VPN_SVC_FILE" <<EOF
+[Unit]
+Description=Zapret Turkey VPN auto-pause check
+
+[Service]
+Type=oneshot
+ExecStart="$SELF" vpncheck
+EOF
+        cat > "$VPN_TIMER_FILE" <<EOF
+[Unit]
+Description=Zapret Turkey VPN auto-pause timer
+
+[Timer]
+OnBootSec=30s
+OnUnitActiveSec=15s
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target
+EOF
+        rm -rf "$RUN_DIR/vpn.state" "$RUN_DIR/vpn.paused" "$RUN_DIR/vpn.lock"
+        systemctl daemon-reload
+        if ! systemctl enable --now "$VPN_TIMER_NAME.timer" >/dev/null 2>&1; then
+            say "${C_RED}$(t LNX_SVC_ACTION_FAILED)${C_RESET}"
+            rm -f "$VPN_SVC_FILE" "$VPN_TIMER_FILE"
+            systemctl daemon-reload >/dev/null 2>&1
+            return 1
+        fi
+        say "${C_GREEN}$(t VPN_ENABLED)${C_RESET}"
+        say "${C_GRAY}$(t VPN_NOTE)${C_RESET}"
+        app_log "VPN AUTO-PAUSE ENABLED"
+    else
+        if ! vpn_pause_enabled && [ ! -f "$VPN_TIMER_FILE" ]; then
+            say "$(t VPN_ALREADY_OFF)"
+            return 0
+        fi
+        systemctl disable --now "$VPN_TIMER_NAME.timer" >/dev/null 2>&1
+        rm -f "$VPN_SVC_FILE" "$VPN_TIMER_FILE"
+        systemctl daemon-reload >/dev/null 2>&1
+        if [ -f "$RUN_DIR/vpn.paused" ]; then
+            say "${C_YELLOW}$(t VPN_DISABLED_PAUSED)${C_RESET}"
+        fi
+        rm -rf "$RUN_DIR/vpn.state" "$RUN_DIR/vpn.paused" "$RUN_DIR/vpn.lock"
+        say "${C_GREEN}$(t VPN_DISABLED)${C_RESET}"
+        app_log "VPN AUTO-PAUSE DISABLED"
+    fi
+}
+
+# Baslat: VPN bagliysa uyar, devam icin onay iste. 0 = devam, 1 = iptal
+vpn_start_guard() {
+    say "$(t VPN_CHECKING)"
+    vpn_detect
+    if [ "$VPN_ERR" = "1" ] || [ "$VPN_ACTIVE" != "1" ]; then return 0; fi
+    say "${C_YELLOW}$(t VPN_START_WARN) $VPN_WHICH${C_RESET}"
+    if ask_yn "$(t VPN_START_PROMPT)"; then return 0; fi
+    say "$(t VPN_START_CANCELLED)"
+    return 1
+}
+
+# Araclar [4]: algilama sonucunu ve gorulen adaptorleri gosterir
+vpn_test() {
+    local l res rest any=0
+    clear_screen
+    say "${C_CYAN}============================================================${C_RESET}"
+    say "  $(t VPNTEST_TITLE)"
+    say "${C_CYAN}============================================================${C_RESET}"
+    say ""
+    say "$(t VPNTEST_RUNNING)"
+    vpn_detect
+    if [ "$VPN_ERR" = "1" ]; then
+        say "${C_RED}$(t VPNTEST_ERROR)${C_RESET}"; pause_; return 0
+    fi
+    say ""
+    say "$(t VPNTEST_LEGEND)"
+    say ""
+    for l in "${VPN_LINES[@]}"; do
+        any=1
+        res="${l#*|}"; rest="${res#*|}"; res="${res%%|*}"
+        say "  [$res] ${rest%%|*} - ${rest#*|}"
+    done
+    [ "$any" = "1" ] || say "  $(t VPNTEST_NO_ADAPTERS)"
+    say ""
+    if [ "$VPN_ACTIVE" = "1" ]; then
+        say "${C_YELLOW}$(t VPNTEST_RESULT_ON) $VPN_WHICH${C_RESET}"
+    else
+        say "${C_GREEN}$(t VPNTEST_RESULT_OFF)${C_RESET}"
+    fi
+    say ""
+    say "$(t VPNTEST_HELP)"
+    pause_
+}
+
 # Servis acilista otomatik baslasin mi (systemctl enable/disable)
 svc_autostart_on() { systemctl is-enabled --quiet "$SERVICE_NAME" 2>/dev/null; }
 
@@ -1192,7 +1447,7 @@ svc_watchdog() { # $1 = on|off
 }
 
 service_menu() {
-    local ch st ast wd
+    local ch st ast wd vp
     while true; do
         clear_screen
         if svc_installed; then
@@ -1202,10 +1457,12 @@ service_menu() {
         else
             st="$(t SVC_NOT_INSTALLED)"; ast="-"; wd="-"
         fi
+        if vpn_pause_enabled; then vp="${C_GREEN}$(t ASTART_ON)${C_RESET}"; else vp="${C_YELLOW}$(t ASTART_OFF)${C_RESET}"; fi
         say "${C_CYAN}$(t SVC_MENU_TITLE)${C_RESET}"
         say "$(t SVC_MENU_STATUS_LABEL) $st"
         say "$(t ASTART_STATUS_LABEL) $ast"
         say "$(t WDOG_STATUS_LABEL) $wd"
+        say "$(t VPN_STATUS_LABEL) $vp"
         say ""
         say "  $(t SVC_MENU_INSTALL)"
         say "  $(t SVC_MENU_UNINSTALL)"
@@ -1215,6 +1472,8 @@ service_menu() {
         say "  $(t SVC_MENU_ASTART_OFF)"
         say "  $(t SVC_MENU_WDOG_ON)"
         say "  $(t SVC_MENU_WDOG_OFF)"
+        say "  $(t SVC_MENU_VPN_ON)"
+        say "  $(t SVC_MENU_VPN_OFF)"
         say "  $(t SVC_MENU_BACK)"
         say ""
         prompt_choice ch
@@ -1227,6 +1486,8 @@ service_menu() {
             6) svc_autostart off; pause_ ;;
             7) svc_watchdog on; pause_ ;;
             8) svc_watchdog off; pause_ ;;
+            9) svc_vpn on; pause_ ;;
+            10) svc_vpn off; pause_ ;;
             0) return 0 ;;
         esac
     done
@@ -1837,6 +2098,7 @@ tools_menu() {
         say "  $(t TOOLS_OPT_SITELIST)"
         say "  $(t TOOLS_OPT_TESTSITE)"
         say "  $(t TOOLS_OPT_DEBUG)"
+        say "  $(t TOOLS_OPT_VPNTEST)"
         say "  $(t SVC_MENU_BACK)"
         say ""
         prompt_choice ch
@@ -1844,6 +2106,7 @@ tools_menu() {
             1) site_list_menu ;;
             2) test_site ;;
             3) debug_panel ;;
+            4) vpn_test ;;
             0) return 0 ;;
         esac
     done
@@ -1980,6 +2243,7 @@ case "${1:-menu}" in
         ;;
     run)               init_lang; need_root "$@"; cmd_run; exit $? ;;
     nft-clean)         need_root "$@"; nft_remove; exit 0 ;;
+    vpncheck)          need_root "$@"; cmd_vpncheck; exit $? ;;
     start)             init_lang; need_root "$@"; ensure_dirs; start_engine; exit $? ;;
     stop)              init_lang; need_root "$@"; stop_engine; exit $? ;;
     restart)           init_lang; need_root "$@"; stop_engine_core; start_engine; exit $? ;;
