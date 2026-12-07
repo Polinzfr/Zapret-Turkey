@@ -1758,21 +1758,86 @@ auto_test() {
 # ------------------------------------------------------------
 # Ayarlar ve Gunlukler
 # ------------------------------------------------------------
+# ------------------------------------------------------------
+# Uygulama menusu kisayolu (.desktop) - Adim 7
+# ------------------------------------------------------------
+launcher_file() { printf '%s/.local/share/applications/zapret-turkey.desktop' "$(real_home)"; }
+
+# 0 = kisayol var ve bu klasore isaret ediyor, 1 = yok, 2 = var ama baska bir yola isaret ediyor
+launcher_state() {
+    local f
+    f="$(launcher_file)"
+    [ -f "$f" ] || return 1
+    grep -qF "Exec=sudo \"$SELF\"" "$f" 2>/dev/null || return 2
+    return 0
+}
+
+launcher_add() {
+    local f d esc
+    f="$(launcher_file)"; d="$(dirname "$f")"
+    case "$SELF" in
+        *\"*|*\$*|*\`*|*\\*) say "${C_RED}$(t LNX_LAUNCHER_BAD_PATH)${C_RESET} $SELF"; return 1 ;;
+    esac
+    esc="${SELF//%/%%}"
+    if ! run_as_user mkdir -p "$d" 2>/dev/null; then
+        say "${C_RED}$(t LNX_LAUNCHER_FAILED)${C_RESET}"; return 1
+    fi
+    if ! cat > "$f" <<EOF
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Zapret Turkey
+Comment=DPI bypass launcher (nfqws + nftables)
+Exec=sudo "$esc"
+Terminal=true
+Icon=network-wired
+Categories=Network;
+EOF
+    then
+        say "${C_RED}$(t LNX_LAUNCHER_FAILED)${C_RESET}"; return 1
+    fi
+    chmod 755 "$f"
+    fix_owner "$f"
+    command -v update-desktop-database >/dev/null 2>&1 && run_as_user update-desktop-database "$d" >/dev/null 2>&1
+    app_log "LAUNCHER ADDED $f"
+    say "${C_GREEN}$(t LNX_LAUNCHER_ADDED)${C_RESET} $f"
+    say "${C_GRAY}$(t LNX_LAUNCHER_NOTE)${C_RESET}"
+    return 0
+}
+
+launcher_remove() {
+    local f
+    f="$(launcher_file)"
+    if [ ! -f "$f" ]; then
+        say "$(t LNX_LAUNCHER_ALREADY_OFF)"
+        return 0
+    fi
+    rm -f "$f"
+    command -v update-desktop-database >/dev/null 2>&1 && run_as_user update-desktop-database "$(dirname "$f")" >/dev/null 2>&1
+    app_log "LAUNCHER REMOVED $f"
+    say "${C_GREEN}$(t LNX_LAUNCHER_REMOVED)${C_RESET}"
+    return 0
+}
+
 settings_menu() {
-    local ch newlang
+    local ch newlang lst
     while true; do
         load_settings
+        launcher_state; case $? in 0) lst="$(t LNX_LAUNCHER_ON)" ;; 2) lst="$(t LNX_LAUNCHER_STALE)" ;; *) lst="$(t LNX_LAUNCHER_OFF)" ;; esac
         clear_screen
         say "${C_CYAN}$(t SETTINGS_TITLE)${C_RESET}"
         say "  $(t SETTINGS_DNS_LABEL) $DNS_MODE  $(t SETTINGS_DNS_DEFAULT_NOTE)"
         say "  $(t SETTINGS_DEBUG_LABEL) $DEBUG"
         say "  $(t SETTINGS_LANG_LABEL) $UI_LANG"
+        say "  $(t LNX_LAUNCHER_LABEL) $lst"
         say ""
         say "  $(t SETTINGS_OPT_DNS_LEAVE)"
         say "  $(t SETTINGS_OPT_DNS_CLOUDFLARE)"
         say "  $(t SETTINGS_OPT_DNS_DHCP)"
         say "  $(t SETTINGS_OPT_DEBUG_TOGGLE)"
         say "  $(t SETTINGS_OPT_LANG)"
+        say "  $(t LNX_LAUNCHER_OPT_ADD)"
+        say "  $(t LNX_LAUNCHER_OPT_REMOVE)"
         say "  $(t SETTINGS_BACK)"
         say ""
         prompt_choice ch
@@ -1791,6 +1856,8 @@ settings_menu() {
                set_setting LANG "$newlang"
                load_lang "$UI_LANG"
                say "$(t LNX_LANG_CHANGED) $UI_LANG"; pause_ ;;
+            6) launcher_add; pause_ ;;
+            7) launcher_remove; pause_ ;;
             0) return 0 ;;
         esac
     done
@@ -2197,6 +2264,8 @@ Kullanim / Usage: $(basename "$0") [komut]
   build               nfqws'i derler
   install-service     systemd servisi kurar
   uninstall-service   Servisi kaldirir
+  install-launcher    Uygulama menusune kisayol ekler
+  remove-launcher     Kisayolu kaldirir
 EOF
 }
 
@@ -2258,6 +2327,8 @@ case "${1:-menu}" in
     build)             init_lang; need_root "$@"; build_engine; exit $? ;;
     install-service)   init_lang; need_root "$@"; svc_install; exit $? ;;
     uninstall-service) init_lang; need_root "$@"; svc_uninstall; exit $? ;;
+    install-launcher)  init_lang; need_root "$@"; launcher_add; exit $? ;;
+    remove-launcher)   init_lang; need_root "$@"; launcher_remove; exit $? ;;
     help|-h|--help)    cmd_help ;;
     *)                 cmd_help; exit 1 ;;
 esac

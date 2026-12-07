@@ -104,3 +104,17 @@ VPN_START_CANCELLED=Cancelled, nfqws was not started.
 VPNTEST_RUNNING=Checking network adapters and NetworkManager VPN connections...
 VPNTEST_ERROR=Could not run the detection. The ip command or adapter information is unavailable.
 VPNTEST_LEGEND=Active network adapters. VPN = counted as a VPN, WG-IGNORED = WireGuard tunnel (wg0), TS-IGNORED = Tailscale, OTHER = not a VPN.
+
+# ---------- Step 7: app-menu shortcut ----------
+LNX_LAUNCHER_LABEL=App-menu shortcut:
+LNX_LAUNCHER_ON=ADDED
+LNX_LAUNCHER_OFF=NOT ADDED
+LNX_LAUNCHER_STALE=ADDED, but it points to another folder - add it again
+LNX_LAUNCHER_OPT_ADD=[6] Add a shortcut to the application menu
+LNX_LAUNCHER_OPT_REMOVE=[7] Remove the application-menu shortcut
+LNX_LAUNCHER_ADDED=Shortcut created:
+LNX_LAUNCHER_NOTE=Open your application menu and search for "Zapret Turkey". It opens a terminal and asks for your sudo password. If you move this folder, add the shortcut again.
+LNX_LAUNCHER_REMOVED=Shortcut removed.
+LNX_LAUNCHER_ALREADY_OFF=There was no shortcut to remove.
+LNX_LAUNCHER_BAD_PATH=The folder path contains a character that cannot be used in a shortcut (quote, dollar sign, backtick or backslash). Move the folder to a simpler path. Path:
+LNX_LAUNCHER_FAILED=The shortcut could not be created.

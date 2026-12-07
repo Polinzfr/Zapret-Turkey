@@ -105,3 +105,17 @@ VPN_START_CANCELLED=Iptal edildi, nfqws baslatilmadi.
 VPNTEST_RUNNING=Ag adaptorleri ve NetworkManager VPN baglantilari kontrol ediliyor...
 VPNTEST_ERROR=Algilama calistirilamadi. ip komutu veya adaptor bilgisi kullanilamiyor.
 VPNTEST_LEGEND=Aktif ag adaptorleri. VPN = VPN sayildi, WG-IGNORED = WireGuard tuneli (wg0), TS-IGNORED = Tailscale, OTHER = VPN degil.
+
+# ---------- Adim 7: uygulama menusu kisayolu ----------
+LNX_LAUNCHER_LABEL=Uygulama menusu kisayolu:
+LNX_LAUNCHER_ON=EKLENDI
+LNX_LAUNCHER_OFF=EKLENMEDI
+LNX_LAUNCHER_STALE=EKLENDI, ama baska bir klasore isaret ediyor - tekrar ekleyin
+LNX_LAUNCHER_OPT_ADD=[6] Uygulama menusune kisayol ekle
+LNX_LAUNCHER_OPT_REMOVE=[7] Uygulama menusu kisayolunu kaldir
+LNX_LAUNCHER_ADDED=Kisayol olusturuldu:
+LNX_LAUNCHER_NOTE=Uygulama menusunu acip "Zapret Turkey" diye arayin. Bir terminal acar ve sudo sifrenizi sorar. Bu klasoru tasirsaniz kisayolu tekrar ekleyin.
+LNX_LAUNCHER_REMOVED=Kisayol kaldirildi.
+LNX_LAUNCHER_ALREADY_OFF=Kaldirilacak bir kisayol yoktu.
+LNX_LAUNCHER_BAD_PATH=Klasor yolu kisayolda kullanilamayan bir karakter iceriyor (tirnak, dolar isareti, ters tirnak veya ters bolu). Klasoru daha sade bir yola tasiyin. Yol:
+LNX_LAUNCHER_FAILED=Kisayol olusturulamadi.
