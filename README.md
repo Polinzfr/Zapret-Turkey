@@ -2,7 +2,7 @@
 
 # Zapret Turkey
 
-A fully BAT/CMD-based, open-source **Windows tool against DPI-based access blocking in Turkey**. It uses the [Zapret](https://github.com/bol-van/zapret) engine (`winws.exe`) to work around ISP-level DPI interference with connections to apps and sites such as Discord, Roblox and Steam — all from a single color-coded CMD menu. No installer, no Python, no .NET.
+A fully BAT/CMD-based, open-source **Windows tool against DPI-based access blocking in Turkey** (with a [Linux version](#linux) of the same menu). It uses the [Zapret](https://github.com/bol-van/zapret) engine (`winws.exe`) to work around ISP-level DPI interference with connections to apps and sites such as Discord, Roblox and Steam — all from a single color-coded CMD menu. No installer, no Python, no .NET.
 
 ![Application Screenshot](docs/screenshot(en).png)
 
@@ -86,6 +86,53 @@ git clone https://github.com/Polinzfr/Zapret-Turkey.git
 
 ---
 
+## Linux
+
+`linux/zapret-turkey.sh` is the Linux counterpart of the Windows menu. Instead of `winws.exe` + WinDivert it uses zapret's **nfqws** engine with an **nftables** (NFQUEUE) rule. Profiles (`profiles/`), site lists, `config/settings.conf` and the language files are shared with the Windows version.
+
+### Requirements
+
+| Requirement | Details |
+|-------------|---------|
+| Distribution | One that uses apt (Debian/Ubuntu/Mint), dnf (Fedora) or pacman (Arch). With another package manager you install the build dependencies yourself |
+| Privileges | root. If not root, the script restarts itself with `sudo` |
+| nftables | The `nft` command. Installed automatically on the first build |
+| systemd | Only for the service, start at boot, Watchdog and VPN auto-pause |
+| curl | For Auto Test, site test and the Issue report |
+| Optional | `xclip` / `wl-copy` / `xsel` (clipboard), `zenity` / `kdialog` (file dialogs), `nmcli` (NetworkManager VPN detection) |
+
+### Installation and first run
+
+```bash
+git clone https://github.com/Polinzfr/Zapret-Turkey.git
+cd Zapret-Turkey
+chmod +x linux/zapret-turkey.sh
+sudo ./linux/zapret-turkey.sh
+```
+
+On the first **[1] Start**, if `nfqws` is not there yet, the script offers to build it. If you accept, it installs the build packages, downloads the zapret source and compiles `engine/linux/nfqws`. This needs internet access and takes about a minute. You can also do it up front with `sudo ./linux/zapret-turkey.sh build`.
+
+The menu is the same as on Windows: pick a profile with **[4] Auto Test**, then press **[1] Start**. Every Windows menu is available on Linux too.
+
+- **[5] Service Settings**: systemd service (`zapret-turkey.service`), start at boot (before login), Watchdog and VPN auto-pause. VPN detection looks at `tun`/`tap`/`ppp`, ProtonVPN, Windscribe, NordLynx, Mullvad and WARP adapters and at NetworkManager VPN connections. WireGuard tunnels such as `wg0` and Tailscale are ignored.
+- **[7] Settings → [6]/[7]**: adds or removes an application menu shortcut (`~/.local/share/applications/zapret-turkey.desktop`). The shortcut opens a terminal and asks for your sudo password.
+
+If you move the folder later, reinstall the service and add the shortcut again.
+
+### Command line
+
+```bash
+sudo ./linux/zapret-turkey.sh start | stop | restart | status
+sudo ./linux/zapret-turkey.sh profile [name]
+sudo ./linux/zapret-turkey.sh diagnostics
+sudo ./linux/zapret-turkey.sh build
+sudo ./linux/zapret-turkey.sh install-service | uninstall-service
+sudo ./linux/zapret-turkey.sh install-launcher | remove-launcher
+./linux/zapret-turkey.sh help
+```
+
+---
+
 ## Profiles
 
 | Profile | Method | Notes |
@@ -117,6 +164,7 @@ ARGS=--dpi-desync=hostfakesplit --dpi-desync-split-pos=sld --dpi-desync-repeats=
 ```
 Zapret-Turkey/
 ├── ZapretTurkey.bat        # Main menu / application
+├── linux/                  # Linux version: zapret-turkey.sh and lang/linux.*.lang
 ├── engine/                 # Zapret engine (winws.exe, WinDivert.dll, WinDivert64.sys, ...)
 ├── profiles/               # Plain-text profiles and site lists
 │   ├── stable.conf
