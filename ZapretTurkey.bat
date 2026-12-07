@@ -14,6 +14,7 @@ set "C_GRAY=%ESC%[90m"
 
 rem ===================== yollar (her zaman %~dp0 uzerinden) =====================
 set "ROOT=%~dp0"
+set "SELF_BAT=%~f0"
 set "ENGINE_DIR=%ROOT%engine"
 set "PROFILE_DIR=%ROOT%profiles"
 set "CONFIG_FILE=%ROOT%config\settings.conf"
@@ -1201,18 +1202,25 @@ rem ============================================================
 :SETTINGS_MENU
 cls
 call :LOAD_SETTINGS
+call :SHORTCUT_STATE
+set "SC_DISP=!L_SHORTCUT_OFF!"
+if "!SC_STATE!"=="ON" set "SC_DISP=!L_SHORTCUT_ON!"
+if "!SC_STATE!"=="STALE" set "SC_DISP=!L_SHORTCUT_STALE!"
 echo %C_CYAN%============================================================%C_RESET%
 echo   %L_SETTINGS_TITLE%
 echo %C_CYAN%============================================================%C_RESET%
 echo   %L_SETTINGS_DNS_LABEL% !DNS_MODE!   !L_SETTINGS_DNS_DEFAULT_NOTE!
 echo   %L_SETTINGS_DEBUG_LABEL% !DEBUG!
 echo   %L_SETTINGS_LANG_LABEL% !UI_LANG!
+echo   !L_SHORTCUT_LABEL! !SC_DISP!
 echo.
 echo   !L_SETTINGS_OPT_DNS_LEAVE!
 echo   !L_SETTINGS_OPT_DNS_CLOUDFLARE!
 echo   !L_SETTINGS_OPT_DNS_DHCP!
 echo   %L_SETTINGS_OPT_DEBUG_TOGGLE%
 echo   !L_SETTINGS_OPT_LANG!
+echo   !L_SETTINGS_OPT_SHORTCUT_ADD!
+echo   !L_SETTINGS_OPT_SHORTCUT_REMOVE!
 echo   %L_SETTINGS_BACK%
 echo.
 set "SS="
@@ -1225,8 +1233,86 @@ if "%SS%"=="2" call :DNS_ASSIST
 if "%SS%"=="3" call :DNS_RESET_DHCP
 if "%SS%"=="4" call :TOGGLE_DEBUG
 if "%SS%"=="5" call "%ROOT%scripts\lang-load.bat" SWITCH
+if "%SS%"=="6" call :SHORTCUT_ADD
+if "%SS%"=="7" call :SHORTCUT_REMOVE
 pause
 exit /b
+
+rem ============================================================
+rem  Baslat menusu kisayolu (Ayarlar [6]/[7])
+rem  Linux surumundeki uygulama menusu kisayolunun karsiligi.
+rem  Kisayol TUM KULLANICILARIN Baslat menusune konur: uygulama
+rem  her zaman yonetici olarak calisir ve yonetici izni baska bir
+rem  hesabin sifresiyle verildiyse kullaniciya ozel klasor yanlis
+rem  hesaba duserdi. .lnk dosyasi gecici bir VBScript ile olusturulur
+rem  ve okunur (PowerShell gerekmez). Yollar VBScript'e arguman
+rem  olarak verilir, boylece tirnak/kacis sorunu cikmaz.
+rem  SHORTCUT_STATE cikti: SC_STATE = ON / OFF / STALE
+rem    ON    = kisayol var ve bu klasordeki bat'i gosteriyor
+rem    STALE = kisayol var ama baska bir yolu gosteriyor (klasor tasinmis)
+rem ============================================================
+:SHORTCUT_PATHS
+set "SC_LNK=%ProgramData%\Microsoft\Windows\Start Menu\Programs\Zapret Turkey.lnk"
+set "SC_VBS=%TEMP%\zt_shortcut.vbs"
+exit /b
+
+:SHORTCUT_STATE
+call :SHORTCUT_PATHS
+set "SC_STATE=OFF"
+if not exist "%SC_LNK%" exit /b
+set "SC_STATE=STALE"
+> "%SC_VBS%" echo WScript.Echo CreateObject^("WScript.Shell"^).CreateShortcut^(WScript.Arguments^(0^)^).TargetPath
+set "SC_TARGET="
+for /f "usebackq delims=" %%T in (`cscript //nologo "%SC_VBS%" "%SC_LNK%" 2^>nul`) do set "SC_TARGET=%%T"
+del "%SC_VBS%" >nul 2>&1
+if /I "!SC_TARGET!"=="!SELF_BAT!" set "SC_STATE=ON"
+exit /b
+
+:SHORTCUT_ADD
+call :SHORTCUT_PATHS
+rem Yolda "!" varsa gecikmeli genisletme SELF_BAT'i bozar ve dosya
+rem bulunamaz; "%" ise kisayolda ortam degiskeni gibi okunabilir.
+if not exist "!SELF_BAT!" goto SHORTCUT_BAD_PATH
+echo(!SELF_BAT!| findstr /C:"%%" >nul && goto SHORTCUT_BAD_PATH
+rem ROOT ters bolu ile biter; tirnaktan once gelen ters bolu
+rem argumanda tirnagi kacirdigi icin son karakter atilir.
+set "SC_WORKDIR=%ROOT:~0,-1%"
+> "%SC_VBS%" echo Set sh = CreateObject^("WScript.Shell"^)
+>> "%SC_VBS%" echo Set lnk = sh.CreateShortcut^(WScript.Arguments^(0^)^)
+>> "%SC_VBS%" echo lnk.TargetPath = WScript.Arguments^(1^)
+>> "%SC_VBS%" echo lnk.WorkingDirectory = WScript.Arguments^(2^)
+>> "%SC_VBS%" echo lnk.Description = "Zapret Turkey"
+>> "%SC_VBS%" echo lnk.Save
+cscript //nologo "%SC_VBS%" "%SC_LNK%" "!SELF_BAT!" "!SC_WORKDIR!" >nul 2>&1
+del "%SC_VBS%" >nul 2>&1
+if not exist "%SC_LNK%" (
+    echo %C_RED%!L_SHORTCUT_FAILED!%C_RESET%
+    >> "%LOG_DIR%\app.log" echo [%date% %time%] SHORTCUT ADD FAILED
+    exit /b 1
+)
+>> "%LOG_DIR%\app.log" echo [%date% %time%] SHORTCUT ADDED
+echo %C_GREEN%!L_SHORTCUT_ADDED!%C_RESET% !SC_LNK!
+echo %C_GRAY%!L_SHORTCUT_NOTE!%C_RESET%
+exit /b 0
+
+:SHORTCUT_BAD_PATH
+echo %C_RED%!L_SHORTCUT_BAD_PATH!%C_RESET% !SELF_BAT!
+exit /b 1
+
+:SHORTCUT_REMOVE
+call :SHORTCUT_PATHS
+if not exist "%SC_LNK%" (
+    echo !L_SHORTCUT_ALREADY_OFF!
+    exit /b 0
+)
+del "%SC_LNK%" >nul 2>&1
+if exist "%SC_LNK%" (
+    echo %C_RED%!L_SHORTCUT_REMOVE_FAILED!%C_RESET%
+    exit /b 1
+)
+>> "%LOG_DIR%\app.log" echo [%date% %time%] SHORTCUT REMOVED
+echo %C_GREEN%!L_SHORTCUT_REMOVED!%C_RESET%
+exit /b 0
 
 rem ============================================================
 rem  NOT: dil degistirme (eski [5] secenegi) artik ayri bir

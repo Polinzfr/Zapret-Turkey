@@ -18,6 +18,7 @@ A fully BAT/CMD-based, open-source **Windows tool against DPI-based access block
 - **GitHub Issue report** — generates a block in the [`docs/ISS.md`](docs/ISS.md) format (profile, IPv4/IPv6, DNS, Discord/Roblox/Steam results) and copies it to the clipboard
 - **Windows service** — install, uninstall, start and stop; starts on boot without opening any window
 - **Start at logon** — a service-free alternative: a hidden scheduled task starts the engine about 15 seconds after you log in
+- **Start menu shortcut** — adds or removes a "Zapret Turkey" shortcut in the Start menu (for all users) from Settings; the status line tells you if you moved the folder and need to add it again
 - **Watchdog** — restarts `winws.exe` if it crashes; pressing Stop is respected, and it gives up after 3 failed restarts in a row
 - **VPN auto-pause** — stops the engine while a VPN (ProtonVPN, Windscribe and other VPN adapters) is connected and starts it again after the VPN has been gone for about 20 seconds; the official WireGuard app is ignored; works with the Windows service as well
 - **DNS Assistant** — detects your active network adapter and sets Cloudflare or Google DNS (IPv4, and IPv6 only if the adapter has a real IPv6 address), then verifies the result; always reversible (reset to DHCP)
@@ -80,7 +81,7 @@ git clone https://github.com/Polinzfr/Zapret-Turkey.git
 | **[4] Auto Test** | Tries Stable / Compatibility / Strong in turn, hidden, and summarizes as `STABLE = PASS/FAIL`. |
 | **[5] Service Settings** | [1]-[4] install / uninstall / start / stop the Windows service, [5]/[6] start at logon on/off, [7]/[8] Watchdog on/off, [9]/[10] VPN auto-pause on/off. Start at logon and Watchdog are not available while the Windows service is installed, because the service already starts the engine at boot. |
 | **[6] Diagnostics** | System, WinDivert conflict, IPv4/IPv6, connectivity and DNS checks; optionally writes `logs/diagnostic-report.txt`. |
-| **[7] Settings** | [1] leave DNS alone, [2] DNS Assistant (Cloudflare or Google), [3] reset DNS to automatic (DHCP), [4] debug tag, [5] language. |
+| **[7] Settings** | [1] leave DNS alone, [2] DNS Assistant (Cloudflare or Google), [3] reset DNS to automatic (DHCP), [4] debug tag, [5] language, [6]/[7] add or remove the Start menu shortcut. |
 | **[8] Logs** | Shows recent logs and errors, opens the logs folder, shows the last engine stderr. |
 | **[9] Tools** | [1] edit the site lists, [2] test a specific site, [3] Debug Mode, [4] VPN detection test. |
 

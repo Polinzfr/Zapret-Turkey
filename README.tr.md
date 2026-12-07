@@ -18,6 +18,7 @@ Türkiye'deki DPI tabanlı erişim engellemelerine karşı, tamamen BAT/CMD taba
 - **GitHub Issue raporu** — [`docs/ISS.md`](docs/ISS.md) formatında bir blok üretir (profil, IPv4/IPv6, DNS, Discord/Roblox/Steam sonuçları) ve panoya kopyalar
 - **Windows hizmeti** — kurma, kaldırma, başlatma ve durdurma; açılışta hiçbir pencere açmadan başlar
 - **Girişte otomatik başlatma** — hizmetsiz bir alternatif: gizli bir zamanlanmış görev, oturum açtıktan yaklaşık 15 saniye sonra motoru başlatır
+- **Başlat menüsü kısayolu** — Ayarlar'dan Başlat menüsüne (tüm kullanıcılar için) "Zapret Turkey" kısayolu ekler veya kaldırır; klasörü taşıdıysanız durum satırı kısayolu yeniden eklemeniz gerektiğini söyler
 - **Watchdog** — `winws.exe` çökerse yeniden başlatır; Durdur'a basarsanız buna saygı duyar, art arda 3 başarısız denemeden sonra vazgeçer
 - **VPN otomatik duraklatma** — bir VPN (ProtonVPN, Windscribe ve diğer VPN adaptörleri) bağlıyken motoru durdurur, VPN yaklaşık 20 saniye boyunca yoksa yeniden başlatır; resmi WireGuard uygulaması yok sayılır; Windows hizmeti ile de çalışır
 - **DNS Yardımcısı** — etkin ağ adaptörünüzü tespit eder, Cloudflare veya Google DNS ayarlar (IPv4, IPv6 ise yalnızca adaptörde gerçek bir IPv6 adresi varsa) ve sonucu doğrular; her zaman geri alınabilir (DHCP'ye sıfırlama)
@@ -100,7 +101,7 @@ git clone https://github.com/Polinzfr/Zapret-Turkey.git
 | **[4] Otomatik Test** | Stable / Compatibility / Strong'u sırayla, gizli olarak dener ve `STABLE = PASS/FAIL` şeklinde özetler. |
 | **[5] Hizmet Ayarları** | [1]-[4] Windows hizmetini kur / kaldır / başlat / durdur, [5]/[6] girişte başlatmayı aç/kapat, [7]/[8] Watchdog'u aç/kapat, [9]/[10] VPN otomatik duraklatmayı aç/kapat. Windows hizmeti kuruluyken girişte başlatma ve Watchdog kullanılamaz, çünkü hizmet motoru zaten açılışta başlatır. |
 | **[6] Tanılama** | Sistem, WinDivert çakışması, IPv4/IPv6, bağlantı ve DNS kontrolleri; isteğe bağlı olarak `logs/diagnostic-report.txt` yazar. |
-| **[7] Ayarlar** | [1] DNS'e dokunma, [2] DNS Yardımcısı (Cloudflare veya Google), [3] DNS'i otomatiğe (DHCP) geri al, [4] debug etiketi, [5] dil. |
+| **[7] Ayarlar** | [1] DNS'e dokunma, [2] DNS Yardımcısı (Cloudflare veya Google), [3] DNS'i otomatiğe (DHCP) geri al, [4] debug etiketi, [5] dil, [6]/[7] Başlat menüsü kısayolunu ekle veya kaldır. |
 | **[8] Günlükler** | Son logları ve hataları gösterir, log klasörünü açar, son motor stderr çıktısını gösterir. |
 | **[9] Araçlar** | [1] site listelerini düzenle, [2] belirli bir siteyi test et, [3] Debug Mode, [4] VPN algılama testi. |
 
