@@ -1,4 +1,4 @@
-   *.bat text eol=crlf
-   *.vbs text eol=crlf
-   *.lang text eol=crlf*.sh text eol=lf
-linux/lang/*.lang text eol=lf
+*.bat text eol=crlf
+*.vbs text eol=crlf
+*.lang text eol=lf
+*.sh text eol=lf

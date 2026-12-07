@@ -2,7 +2,7 @@
 
 # Zapret Turkey
 
-Türkiye'deki DPI tabanlı erişim engellemelerine karşı, tamamen BAT/CMD tabanlı, açık kaynaklı bir **Windows aracı**. [Zapret](https://github.com/bol-van/zapret) motorunu (`winws.exe`) kullanarak ISS seviyesindeki DPI müdahalesini Discord, Roblox ve Steam gibi uygulama ve sitelere olan bağlantılarda aşmaya çalışır — hepsi tek bir renkli CMD menüsünden. Kurulum programı, Python veya .NET gerekmez.
+Türkiye'deki DPI tabanlı erişim engellemelerine karşı, tamamen BAT/CMD tabanlı, açık kaynaklı bir **Windows aracı** (aynı menünün bir [Linux sürümü](#linux) de var). [Zapret](https://github.com/bol-van/zapret) motorunu (`winws.exe`) kullanarak ISS seviyesindeki DPI müdahalesini Discord, Roblox ve Steam gibi uygulama ve sitelere olan bağlantılarda aşmaya çalışır — hepsi tek bir renkli CMD menüsünden. Kurulum programı, Python veya .NET gerekmez.
 
 ![Uygulama Ekran Görüntüsü](docs/screenshot(tr).png)
 
@@ -18,6 +18,7 @@ Türkiye'deki DPI tabanlı erişim engellemelerine karşı, tamamen BAT/CMD taba
 - **GitHub Issue raporu** — [`docs/ISS.md`](docs/ISS.md) formatında bir blok üretir (profil, IPv4/IPv6, DNS, Discord/Roblox/Steam sonuçları) ve panoya kopyalar
 - **Windows hizmeti** — kurma, kaldırma, başlatma ve durdurma; açılışta hiçbir pencere açmadan başlar
 - **Girişte otomatik başlatma** — hizmetsiz bir alternatif: gizli bir zamanlanmış görev, oturum açtıktan yaklaşık 15 saniye sonra motoru başlatır
+- **Başlat menüsü kısayolu** — Ayarlar'dan Başlat menüsüne (tüm kullanıcılar için) "Zapret Turkey" kısayolu ekler veya kaldırır; klasörü taşıdıysanız durum satırı kısayolu yeniden eklemeniz gerektiğini söyler
 - **Watchdog** — `winws.exe` çökerse yeniden başlatır; Durdur'a basarsanız buna saygı duyar, art arda 3 başarısız denemeden sonra vazgeçer
 - **VPN otomatik duraklatma** — bir VPN (ProtonVPN, Windscribe ve diğer VPN adaptörleri) bağlıyken motoru durdurur, VPN yaklaşık 20 saniye boyunca yoksa yeniden başlatır; resmi WireGuard uygulaması yok sayılır; Windows hizmeti ile de çalışır
 - **DNS Yardımcısı** — etkin ağ adaptörünüzü tespit eder, Cloudflare veya Google DNS ayarlar (IPv4, IPv6 ise yalnızca adaptörde gerçek bir IPv6 adresi varsa) ve sonucu doğrular; her zaman geri alınabilir (DHCP'ye sıfırlama)
@@ -100,9 +101,56 @@ git clone https://github.com/Polinzfr/Zapret-Turkey.git
 | **[4] Otomatik Test** | Stable / Compatibility / Strong'u sırayla, gizli olarak dener ve `STABLE = PASS/FAIL` şeklinde özetler. |
 | **[5] Hizmet Ayarları** | [1]-[4] Windows hizmetini kur / kaldır / başlat / durdur, [5]/[6] girişte başlatmayı aç/kapat, [7]/[8] Watchdog'u aç/kapat, [9]/[10] VPN otomatik duraklatmayı aç/kapat. Windows hizmeti kuruluyken girişte başlatma ve Watchdog kullanılamaz, çünkü hizmet motoru zaten açılışta başlatır. |
 | **[6] Tanılama** | Sistem, WinDivert çakışması, IPv4/IPv6, bağlantı ve DNS kontrolleri; isteğe bağlı olarak `logs/diagnostic-report.txt` yazar. |
-| **[7] Ayarlar** | [1] DNS'e dokunma, [2] DNS Yardımcısı (Cloudflare veya Google), [3] DNS'i otomatiğe (DHCP) geri al, [4] debug etiketi, [5] dil. |
+| **[7] Ayarlar** | [1] DNS'e dokunma, [2] DNS Yardımcısı (Cloudflare veya Google), [3] DNS'i otomatiğe (DHCP) geri al, [4] debug etiketi, [5] dil, [6]/[7] Başlat menüsü kısayolunu ekle veya kaldır. |
 | **[8] Günlükler** | Son logları ve hataları gösterir, log klasörünü açar, son motor stderr çıktısını gösterir. |
 | **[9] Araçlar** | [1] site listelerini düzenle, [2] belirli bir siteyi test et, [3] Debug Mode, [4] VPN algılama testi. |
+
+---
+
+## Linux
+
+`linux/zapret-turkey.sh`, Windows menüsünün Linux karşılığıdır. `winws.exe` + WinDivert yerine zapret'in **nfqws** motorunu ve **nftables** (NFQUEUE) kuralını kullanır. Profiller (`profiles/`), site listeleri, `config/settings.conf` ve dil dosyaları Windows sürümüyle ortaktır.
+
+### Gereksinimler
+
+| Gereksinim | Ayrıntılar |
+|------------|------------|
+| Dağıtım | apt (Debian/Ubuntu/Mint), dnf (Fedora) veya pacman (Arch) kullanan bir dağıtım. Başka bir paket yöneticisinde derleme bağımlılıklarını elle kurmanız gerekir |
+| Yetki | root. Betik root değilse kendini `sudo` ile yeniden başlatır |
+| nftables | `nft` komutu. İlk derlemede otomatik kurulur |
+| systemd | Yalnızca servis, açılışta başlatma, Watchdog ve VPN otomatik duraklatma için |
+| curl | Otomatik Test, site testi ve Issue raporu için |
+| İsteğe bağlı | `xclip` / `wl-copy` / `xsel` (panoya kopyalama), `zenity` / `kdialog` (dosya pencereleri), `nmcli` (NetworkManager VPN algılama) |
+
+### Kurulum ve ilk çalıştırma
+
+```bash
+git clone https://github.com/Polinzfr/Zapret-Turkey.git
+cd Zapret-Turkey
+chmod +x linux/zapret-turkey.sh
+sudo ./linux/zapret-turkey.sh
+```
+
+İlk **[1] Başlat**'ta `nfqws` henüz yoksa betik derlemeyi önerir. Onaylarsanız derleme paketlerini kurar, zapret kaynağını indirir ve `engine/linux/nfqws` dosyasını derler. Bunun için internet gerekir ve yaklaşık bir dakika sürer. İsterseniz bunu `sudo ./linux/zapret-turkey.sh build` ile önceden de yapabilirsiniz.
+
+Menü Windows sürümüyle aynıdır: **[4] Otomatik Test** ile profili seçin, **[1] Başlat**'a basın. Windows'taki menülerin hepsi Linux'ta da vardır.
+
+- **[5] Hizmet Ayarları**: systemd servisi (`zapret-turkey.service`), açılışta başlatma (oturum açılmadan önce), Watchdog ve VPN otomatik duraklatma. VPN algılama `tun`/`tap`/`ppp`, ProtonVPN, Windscribe, NordLynx, Mullvad, WARP adaptörlerine ve NetworkManager VPN bağlantılarına bakar. `wg0` gibi WireGuard tünelleri ve Tailscale yok sayılır.
+- **[7] Ayarlar → [6]/[7]**: uygulama menüsüne kısayol ekler veya kaldırır (`~/.local/share/applications/zapret-turkey.desktop`). Kısayol bir terminal açar ve sudo şifrenizi sorar.
+
+Klasörü sonradan taşırsanız servisi yeniden kurun ve kısayolu tekrar ekleyin.
+
+### Komut satırı
+
+```bash
+sudo ./linux/zapret-turkey.sh start | stop | restart | status
+sudo ./linux/zapret-turkey.sh profile [ad]
+sudo ./linux/zapret-turkey.sh diagnostics
+sudo ./linux/zapret-turkey.sh build
+sudo ./linux/zapret-turkey.sh install-service | uninstall-service
+sudo ./linux/zapret-turkey.sh install-launcher | remove-launcher
+./linux/zapret-turkey.sh help
+```
 
 ---
 
@@ -136,7 +184,8 @@ ARGS=--dpi-desync=hostfakesplit --dpi-desync-split-pos=sld --dpi-desync-repeats=
 
 ```
 Zapret-Turkey/
-├── ZapretTurkey.bat        # Ana menü / uygulama
+├── ZapretTurkey.bat        # Ana menü / uygulama (Windows)
+├── linux/                  # Linux sürümü: zapret-turkey.sh ve lang/linux.*.lang
 ├── engine/                 # Zapret motoru (winws.exe, WinDivert.dll, WinDivert64.sys, ...)
 ├── profiles/               # Düz metin profiller ve site listeleri
 │   ├── stable.conf
@@ -161,7 +210,6 @@ Zapret-Turkey/
 │   ├── ISS.md              # Topluluk tarafından doldurulacak ISS-profil şablonu
 │   ├── TROUBLESHOOTING.md
 │   └── CONTRIBUTING.md
-├── CHANGELOG.md
 ├── LICENSE
 ├── README.md               # İngilizce belge
 └── README.tr.md            # Türkçe belge

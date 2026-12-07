@@ -403,3 +403,18 @@ VPNTEST_NO_ADAPTERS=No active adapters found.
 VPNTEST_RESULT_ON=VPN detected:
 VPNTEST_RESULT_OFF=No VPN detected.
 VPNTEST_HELP=If this result is wrong, copy the list above and send it so the rules can be adjusted.
+
+# ---------- Start menu shortcut (Settings [6]/[7]) ----------
+SHORTCUT_LABEL=Start menu shortcut:
+SHORTCUT_ON=ADDED
+SHORTCUT_OFF=NOT ADDED
+SHORTCUT_STALE=ADDED, but it points to a different folder - add it again
+SETTINGS_OPT_SHORTCUT_ADD=[6] Add a Start menu shortcut
+SETTINGS_OPT_SHORTCUT_REMOVE=[7] Remove the Start menu shortcut
+SHORTCUT_ADDED=Shortcut created:
+SHORTCUT_NOTE=Open the Start menu and search for "Zapret Turkey". The shortcut opens this app and asks for administrator permission. If you move this folder, add the shortcut again.
+SHORTCUT_REMOVED=Shortcut removed.
+SHORTCUT_ALREADY_OFF=There was no shortcut to remove.
+SHORTCUT_BAD_PATH=The folder path contains a character that cannot be used in the shortcut (exclamation mark or percent sign). Move the folder to a simpler path. Path:
+SHORTCUT_FAILED=Could not create the shortcut. Make sure the app is running as administrator and Windows Script Host is enabled.
+SHORTCUT_REMOVE_FAILED=Could not delete the shortcut. Run the app as administrator and try again.

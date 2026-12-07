@@ -403,3 +403,18 @@ VPNTEST_NO_ADAPTERS=Aktif adaptor bulunamadi.
 VPNTEST_RESULT_ON=VPN algilandi:
 VPNTEST_RESULT_OFF=VPN algilanmadi.
 VPNTEST_HELP=Bu sonuc yanlissa yukaridaki listeyi kopyalayip gonder, kurallari ona gore duzeltelim.
+
+# ---------- Baslat menusu kisayolu (Ayarlar [6]/[7]) ----------
+SHORTCUT_LABEL=Baslat menusu kisayolu:
+SHORTCUT_ON=EKLENDI
+SHORTCUT_OFF=EKLENMEDI
+SHORTCUT_STALE=EKLENDI, ama baska bir klasore isaret ediyor - tekrar ekleyin
+SETTINGS_OPT_SHORTCUT_ADD=[6] Baslat menusune kisayol ekle
+SETTINGS_OPT_SHORTCUT_REMOVE=[7] Baslat menusu kisayolunu kaldir
+SHORTCUT_ADDED=Kisayol olusturuldu:
+SHORTCUT_NOTE=Baslat menusunu acip "Zapret Turkey" diye arayin. Kisayol bu uygulamayi acar ve yonetici izni ister. Bu klasoru tasirsaniz kisayolu tekrar ekleyin.
+SHORTCUT_REMOVED=Kisayol kaldirildi.
+SHORTCUT_ALREADY_OFF=Kaldirilacak bir kisayol yoktu.
+SHORTCUT_BAD_PATH=Klasor yolu kisayolda kullanilamayan bir karakter iceriyor (unlem veya yuzde isareti). Klasoru daha sade bir yola tasiyin. Yol:
+SHORTCUT_FAILED=Kisayol olusturulamadi. Uygulamanin yonetici olarak calistigindan ve Windows Script Host'un acik oldugundan emin olun.
+SHORTCUT_REMOVE_FAILED=Kisayol silinemedi. Uygulamayi yonetici olarak calistirip tekrar deneyin.
