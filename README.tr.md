@@ -210,7 +210,6 @@ Zapret-Turkey/
 │   ├── ISS.md              # Topluluk tarafından doldurulacak ISS-profil şablonu
 │   ├── TROUBLESHOOTING.md
 │   └── CONTRIBUTING.md
-├── CHANGELOG.md
 ├── LICENSE
 ├── README.md               # İngilizce belge
 └── README.tr.md            # Türkçe belge

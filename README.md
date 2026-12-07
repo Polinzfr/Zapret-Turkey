@@ -65,7 +65,7 @@ git clone https://github.com/Polinzfr/Zapret-Turkey.git
 
 ## Usage
 
-![Application Menu](docs/Screenshot(en).png)
+![Application Menu](docs/screenshot(en).png)
 
 1. Run `ZapretTurkey.bat`
 2. Pick **[4] Auto Test** and save the recommended profile (or choose one yourself in **[3] Profile**)
@@ -190,7 +190,6 @@ Zapret-Turkey/
 │   ├── ISS.md              # Community-filled ISP-profile template
 │   ├── TROUBLESHOOTING.md
 │   └── CONTRIBUTING.md
-├── CHANGELOG.md
 ├── LICENSE
 ├── README.md               # English documentation
 └── README.tr.md            # Turkish documentation
